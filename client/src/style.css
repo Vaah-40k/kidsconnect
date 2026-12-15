@@ -1550,3 +1550,87 @@ textarea:focus {
     right: -35px;
   }
 }
+
+
+/* Functional polish: keyboard focus, overflow safety and reduced-motion support.
+   The existing KidsConnect palette and visual composition remain unchanged. */
+:where(a, button, input, select, textarea, iframe):focus-visible {
+  outline: 2px solid var(--rose);
+  outline-offset: 2px;
+}
+
+:where(button, a) {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.club-card,
+.club-info,
+.catalog-main,
+.page-shell {
+  min-width: 0;
+}
+
+.club-photo img,
+.detail-image img,
+.admin-thumb,
+.photo-preview img {
+  display: block;
+}
+
+.table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.table-wrap table {
+  min-width: 650px;
+}
+
+.load-more-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 18px 0 4px;
+}
+
+.load-more-wrap .button {
+  min-width: 150px;
+}
+
+:where(.content-panel, .detail-hero, .club-card, .filter-sidebar, .auth-card) {
+  scroll-margin-top: 16px;
+}
+
+@media (max-width: 600px) {
+  .club-title-row {
+    align-items: flex-start;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+
+  .club-meta span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .search-box input {
+    min-width: 0;
+  }
+
+  .modal-card {
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

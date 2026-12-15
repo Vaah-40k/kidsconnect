@@ -5,7 +5,7 @@ defineProps({ club:Object });
 <template>
   <article class="club-card">
     <div class="club-photo">
-      <img v-if="club.image" :src="club.image" :alt="club.title"/>
+      <img v-if="club.image" :src="club.image" :alt="club.title || 'Фотография кружка'" loading="lazy" decoding="async" fetchpriority="low" width="145" height="136"/>
       <div v-else class="photo-placeholder"><Users :size="38"/><span>{{ club.Category?.name || club.category?.name || 'Занятия для детей' }}</span></div>
     </div>
     <div class="club-info">

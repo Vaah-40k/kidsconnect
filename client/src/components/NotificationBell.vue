@@ -14,6 +14,7 @@ let pollTimer = null;
 
 async function load() {
   if (!authState.user) { notifications.value = []; unreadCount.value = 0; return; }
+  if (document.visibilityState === 'hidden' || loading.value) return;
   loading.value = true;
   try {
     const { data } = await api.get('/notifications');
@@ -38,13 +39,23 @@ watch(() => authState.user?.id, (id) => {
   if (id) load();
   else { notifications.value = []; unreadCount.value = 0; opened.value = false; }
 }, { immediate: true });
-onMounted(() => { pollTimer = window.setInterval(load, 30000); });
-onBeforeUnmount(() => { if (pollTimer) window.clearInterval(pollTimer); });
+function handleVisibilityChange() {
+  if (document.visibilityState === 'visible') load();
+}
+
+onMounted(() => {
+  document.addEventListener('visibilitychange', handleVisibilityChange);
+  pollTimer = window.setInterval(load, 30000);
+});
+onBeforeUnmount(() => {
+  if (pollTimer) window.clearInterval(pollTimer);
+  document.removeEventListener('visibilitychange', handleVisibilityChange);
+});
 </script>
 
 <template>
   <div v-if="authState.user" class="notification-wrap">
-    <button class="notification-toggle" type="button" title="Уведомления" :aria-expanded="opened" @click="opened=!opened;opened&&load()">
+    <button class="notification-toggle" type="button" title="Уведомления" aria-label="Уведомления" :aria-expanded="opened" @click="opened=!opened;opened&&load()">
       <Bell :size="18"/><span v-if="unreadCount" class="notification-count">{{ unreadCount > 99 ? '99+' : unreadCount }}</span>
     </button>
     <div v-if="opened" class="notification-dropdown">
