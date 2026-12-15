@@ -43,6 +43,9 @@ export const Club = sequelize.define('Club', {
   ageFrom: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 4 },
   ageTo: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 14 },
   price: { type: DataTypes.DECIMAL(10, 2), allowNull: false, defaultValue: 0 },
+  latitude: { type: DataTypes.DECIMAL(10, 7), allowNull: true },
+  longitude: { type: DataTypes.DECIMAL(10, 7), allowNull: true },
+  interests: { type: DataTypes.JSON, allowNull: true, defaultValue: [] },
   image: { type: DataTypes.STRING(500) },
   teacher: { type: DataTypes.STRING(140) },
   phone: { type: DataTypes.STRING(30) },
@@ -72,6 +75,15 @@ export const Review = sequelize.define('Review', {
   text: { type: DataTypes.TEXT }
 });
 
+export const Notification = sequelize.define('Notification', {
+  id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
+  type: { type: DataTypes.STRING(40), allowNull: false, defaultValue: 'system' },
+  title: { type: DataTypes.STRING(180), allowNull: false },
+  message: { type: DataTypes.STRING(500), allowNull: false },
+  isRead: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+  link: { type: DataTypes.STRING(255), allowNull: true }
+});
+
 User.hasMany(Child, { foreignKey: { name: 'userId', allowNull: false }, onDelete: 'CASCADE' });
 Child.belongsTo(User, { foreignKey: 'userId' });
 Category.hasMany(Club, { foreignKey: { name: 'categoryId', allowNull: false } });
@@ -88,6 +100,8 @@ Group.hasMany(Enrollment, { foreignKey: 'groupId' });
 Enrollment.belongsTo(Group, { foreignKey: 'groupId' });
 User.hasMany(Review, { foreignKey: { name: 'userId', allowNull: false } });
 Review.belongsTo(User, { foreignKey: 'userId' });
+User.hasMany(Notification, { foreignKey: { name: 'userId', allowNull: false }, onDelete: 'CASCADE' });
+Notification.belongsTo(User, { foreignKey: 'userId' });
 Club.hasMany(Review, { foreignKey: { name: 'clubId', allowNull: false } });
 Review.belongsTo(Club, { foreignKey: 'clubId' });
 

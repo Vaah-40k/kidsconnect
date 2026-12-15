@@ -1,6 +1,39 @@
 import bcrypt from 'bcryptjs';
 import { Category, Club, Group, User, Child, Enrollment } from './models/index.js';
 
+
+function inferClubInterests(title, category) {
+  const value = String(title || '').toLocaleLowerCase('ru');
+  const rules = [
+    [/футбол/, ['футбол', 'спорт', 'командные игры']],
+    [/атлетик|бег/, ['лёгкая атлетика', 'бег', 'спорт']],
+    [/гимнастик/, ['гимнастика', 'акробатика', 'спорт']],
+    [/плаван/, ['плавание', 'спорт']],
+    [/танц/, ['танцы', 'музыка', 'спорт']],
+    [/карате/, ['карате', 'единоборства', 'спорт']],
+    [/шахмат/, ['шахматы', 'логика', 'стратегия']],
+    [/рисован|палитр/, ['рисование', 'живопись', 'творчество']],
+    [/театр/, ['театр', 'актёрское мастерство', 'творчество']],
+    [/гончар|глин/, ['лепка', 'керамика', 'творчество']],
+    [/вокал|голос/, ['вокал', 'музыка', 'пение']],
+    [/дизайн/, ['дизайн', 'творчество', 'рисование']],
+    [/робот|программ|код/, ['робототехника', 'программирование', 'конструирование', 'наука']],
+    [/химик|хим/, ['химия', 'наука', 'эксперименты']],
+    [/исследоват|наук/, ['наука', 'эксперименты', 'исследования']],
+    [/авиамодел/, ['моделирование', 'конструирование', 'техника']],
+    [/китай|немец|англий/, ['языки', 'иностранные языки', 'общение']]
+  ];
+  const match = rules.find(([pattern]) => pattern.test(value));
+  if (match) return match[1];
+  const fallbacks = {
+    'Спорт': ['спорт', 'физическая активность'],
+    'Искусство': ['творчество', 'искусство'],
+    'Наука': ['наука', 'исследования'],
+    'Языки': ['языки', 'общение']
+  };
+  return fallbacks[category] || [];
+}
+
 const baseData = [
   { name: 'Спорт', slug: 'sport', clubs: [
     ['Лёгкая атлетика (в Юбилейном мкр.)','Тренировки для детей с разным уровнем подготовки. Развиваем выносливость, координацию и уверенность в себе.','Юбилейный микрорайон, спортивный комплекс','Хабаровск',7,16,1800,'Мария Петрова','Базовый уровень','Разминка и ОФП; Техника бега; Прыжки и эстафеты; Участие в соревнованиях'],
@@ -66,7 +99,8 @@ export async function seed() {
   for (const item of baseData) {
     const [category] = await Category.findOrCreate({ where:{ slug:item.slug }, defaults:{ name:item.name, slug:item.slug } });
     for (const c of item.clubs) {
-      const [club, created] = await Club.findOrCreate({ where:{ title:c[0] }, defaults:{ title:c[0], description:c[1], address:c[2], city:c[3], ageFrom:c[4], ageTo:c[5], price:c[6], teacher:c[7], level:c[8], program:c[9], categoryId:category.id, image:null, phone:'+7 (4212) 00-00-00' } });
+      const [club, created] = await Club.findOrCreate({ where:{ title:c[0] }, defaults:{ title:c[0], description:c[1], address:c[2], city:c[3], ageFrom:c[4], ageTo:c[5], price:c[6], teacher:c[7], level:c[8], program:c[9], categoryId:category.id, interests:inferClubInterests(c[0], item.name), image:null, phone:'+7 (4212) 00-00-00' } });
+      if (!Array.isArray(club.interests) || !club.interests.length) await club.update({ interests: inferClubInterests(c[0], item.name) });
       if (created) await Group.bulkCreate([
         { clubId:club.id, title:'Группа начальной подготовки', ageLabel:`${c[4]}–${c[5]} лет`, capacity:12, weekdays:['Пн','Ср','Пт'], timeSlots:['16:00 – 17:00','17:00 – 18:00'] },
         { clubId:club.id, title:'Группа выходного дня', ageLabel:`${c[4]}–${c[5]} лет`, capacity:10, weekdays:['Сб','Вс'], timeSlots:['10:00 – 11:00'] }
@@ -77,7 +111,8 @@ export async function seed() {
   const extraClubRecords = [];
   for (const item of extraClubs) {
     const category = await Category.findOne({ where:{ name:item.category } });
-    const [club] = await Club.findOrCreate({ where:{ title:item.title }, defaults:{ title:item.title, description:item.description, address:item.address, city:item.city, ageFrom:item.ageFrom, ageTo:item.ageTo, price:item.price, teacher:item.teacher, level:item.level, program:item.program, categoryId:category.id, image:null, phone:'+7 (4212) 00-00-00', isActive:true } });
+    const [club] = await Club.findOrCreate({ where:{ title:item.title }, defaults:{ title:item.title, description:item.description, address:item.address, city:item.city, ageFrom:item.ageFrom, ageTo:item.ageTo, price:item.price, teacher:item.teacher, level:item.level, program:item.program, categoryId:category.id, interests:inferClubInterests(item.title, item.category), image:null, phone:'+7 (4212) 00-00-00', isActive:true } });
+    if (!Array.isArray(club.interests) || !club.interests.length) await club.update({ interests: inferClubInterests(item.title, item.category) });
     if (!(await Group.count({ where:{ clubId:club.id } }))) {
       await Group.bulkCreate([
         { clubId:club.id, title:'Основная группа', ageLabel:`${club.ageFrom}–${club.ageTo} лет`, capacity:30, weekdays:['Пн','Ср','Пт'], timeSlots:['16:00 – 17:00','17:00 – 18:00'] },

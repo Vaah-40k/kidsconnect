@@ -39,5 +39,12 @@ export function validClub(body) {
   if (phone && !validPhone(phone)) return 'Укажите корректный телефон кружка';
   if (body.level && clean(body.level).length > 100) return 'Уровень не должен превышать 100 символов';
   if (body.program && clean(body.program).length > 2000) return 'Программа не должна превышать 2000 символов';
+  const interestList = Array.isArray(body.interests) ? body.interests : String(body.interests ?? '').split(/[,;\n]+/).filter(Boolean);
+  if (interestList.length > 15 || interestList.some(value => clean(String(value)).length > 40)) return 'Укажите не более 15 интересов, каждый длиной до 40 символов';
+  const latitude = body.latitude === undefined || body.latitude === null || body.latitude === '' ? null : Number(String(body.latitude).replace(',', '.'));
+  const longitude = body.longitude === undefined || body.longitude === null || body.longitude === '' ? null : Number(String(body.longitude).replace(',', '.'));
+  if ((latitude === null) !== (longitude === null)) return 'Укажите одновременно широту и долготу или оставьте оба поля пустыми';
+  if (latitude !== null && (!Number.isFinite(latitude) || latitude < -90 || latitude > 90)) return 'Широта должна быть от -90 до 90';
+  if (longitude !== null && (!Number.isFinite(longitude) || longitude < -180 || longitude > 180)) return 'Долгота должна быть от -180 до 180';
   return null;
 }

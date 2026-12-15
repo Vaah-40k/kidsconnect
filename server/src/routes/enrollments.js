@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { Enrollment, Child, Club, Group, User } from '../models/index.js';
+import { Enrollment, Child, Club, Group, User, Notification } from '../models/index.js';
 import { adminOnly } from '../middleware/auth.js';
 import { auth } from '../middleware/auth.js';
 import { clean } from '../utils/validation.js';
@@ -22,7 +22,18 @@ router.patch('/admin/:id/status', adminOnly, async (req, res, next) => {
     if (!allowed.includes(req.body.status)) return res.status(400).json({message:'Выберите один из доступных статусов'});
     const row = await Enrollment.findByPk(req.params.id);
     if (!row) return res.status(404).json({message:'Заявка не найдена'});
+    const previousStatus = row.status;
     await row.update({status:req.body.status});
+    if (previousStatus !== row.status) {
+      const club = await Club.findByPk(row.clubId);
+      const statusText = row.status === 'confirmed' ? 'принята' : row.status === 'rejected' ? 'отклонена' : 'возвращена в обработку';
+      await Notification.create({
+        userId: row.userId, type: 'enrollment_status',
+        title: `Изменён статус заявки №${row.id}`,
+        message: `Заявка на кружок «${club?.title || 'Кружок'}» ${statusText}.`,
+        link: '/account'
+      });
+    }
     res.json({id:row.id,status:row.status});
   } catch (e) { next(e); }
 });
@@ -55,7 +66,23 @@ router.post('/', async (req, res, next) => {
     }
     const exists = await Enrollment.findOne({ where: { userId: req.user.id, childId, clubId, status: ['pending','confirmed'] } });
     if (exists) return res.status(409).json({ message: 'Ребёнок уже записан в этот кружок' });
-    res.status(201).json(await Enrollment.create({ userId: req.user.id, childId, clubId, groupId, note }));
+    const enrollment = await Enrollment.create({ userId: req.user.id, childId, clubId, groupId, note });
+    await Notification.create({
+      userId: req.user.id, type: 'enrollment_created',
+      title: 'Заявка отправлена',
+      message: `Заявка на кружок «${club.title}» создана и ожидает рассмотрения.`,
+      link: '/account'
+    });
+    const admins = await User.findAll({ where: { role: 'admin' }, attributes: ['id'] });
+    if (admins.length) {
+      await Notification.bulkCreate(admins.map(admin => ({
+        userId: admin.id, type: 'new_enrollment',
+        title: 'Новая заявка на запись',
+        message: `${child.name} отправил(а) заявку на кружок «${club.title}».`,
+        link: '/admin'
+      })));
+    }
+    res.status(201).json(enrollment);
   } catch(e){next(e);}
 });
 router.patch('/:id/cancel', async (req, res, next) => {

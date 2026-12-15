@@ -4,11 +4,22 @@ import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
-import { Club, Category, Group, Review, User } from '../models/index.js';
+import { Club, Category, Group, Review, User, Child } from '../models/index.js';
 import { auth, adminOnly } from '../middleware/auth.js';
 import { clean, validClub } from '../utils/validation.js';
 
 const router = Router();
+const normalizeInterest = value => String(value ?? '').toLocaleLowerCase('ru').replace(/ё/g, 'е').trim();
+const parseInterests = value => {
+  const values = Array.isArray(value) ? value : String(value ?? '').split(/[,;\n]+/);
+  return [...new Set(values.map(x => clean(String(x))).filter(Boolean))].slice(0, 15);
+};
+const parseCoordinate = value => value === undefined || value === null || value === '' ? null : Number(String(value).replace(',', '.'));
+const ageOnDate = birthDate => {
+  const [year, month, day] = String(birthDate).slice(0, 10).split('-').map(Number);
+  const today = new Date();
+  return today.getFullYear() - year - ((today.getMonth() + 1 < month || (today.getMonth() + 1 === month && today.getDate() < day)) ? 1 : 0);
+};
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const uploadDir = path.resolve(__dirname, '../../uploads');
 fs.mkdirSync(uploadDir, { recursive: true });
@@ -32,9 +43,17 @@ const upload = multer({
 router.get('/meta/categories', async (req, res, next) => {
   try { res.json(await Category.findAll({ order: [['name','ASC']] })); } catch(e){next(e);}
 });
+router.get('/meta/interests', async (req, res, next) => {
+  try {
+    const clubs = await Club.findAll({ where: { isActive: true }, attributes: ['interests'] });
+    const values = [...new Set(clubs.flatMap(club => Array.isArray(club.interests) ? club.interests : []))].sort((a, b) => a.localeCompare(b, 'ru'));
+    res.json(values);
+  } catch (e) { next(e); }
+});
 router.get('/', async (req, res, next) => {
   try {
     const { q, city, category, age, maxPrice, day } = req.query;
+    const requestedInterests = (Array.isArray(req.query.interests) ? req.query.interests : String(req.query.interests ?? req.query.interest ?? '').split(',')).map(normalizeInterest).filter(Boolean);
     const where = req.user?.role === 'admin' ? {} : { isActive: true };
     if (q) where[Op.or] = [{ title: { [Op.like]: `%${q}%` } }, { description: { [Op.like]: `%${q}%` } }, { address: { [Op.like]: `%${q}%` } }];
     if (city) where.city = { [Op.like]: `%${city}%` };
@@ -43,10 +62,49 @@ router.get('/', async (req, res, next) => {
     const include = [{ model: Category }];
     if (category) include[0].where = { slug: category };
     if (day) include.push({ model: Group, required: true, where: { weekdays: { [Op.like]: `%${day}%` } } });
-    const clubs = await Club.findAll({ where, include, order: [['createdAt','DESC']] });
+    let clubs = await Club.findAll({ where, include, order: [['createdAt','DESC']] });
+    if (requestedInterests.length) {
+      clubs = clubs.filter(club => {
+        const tags = (Array.isArray(club.interests) ? club.interests : []).map(normalizeInterest);
+        return requestedInterests.some(selected => tags.some(tag => tag === selected || tag.includes(selected) || selected.includes(tag)));
+      });
+    }
     res.json(clubs);
   } catch(e){next(e);}
 });
+router.get('/recommendations', auth, async (req, res, next) => {
+  try {
+    if (req.user.role !== 'parent') return res.status(403).json({ message: 'Рекомендации доступны родителям' });
+    const children = await Child.findAll({ where: { userId: req.user.id }, order: [['createdAt', 'ASC']] });
+    const clubs = await Club.findAll({ where: { isActive: true }, include: [Category], order: [['createdAt', 'DESC']] });
+    const recommendations = [];
+
+    for (const child of children) {
+      const age = ageOnDate(child.birthDate);
+      const childInterests = (Array.isArray(child.interests) ? child.interests : []).map(normalizeInterest);
+      if (!childInterests.length) continue;
+      for (const club of clubs) {
+        if (age < Number(club.ageFrom) || age > Number(club.ageTo)) continue;
+        const clubInterests = (Array.isArray(club.interests) ? club.interests : []).map(normalizeInterest);
+        const matchedInterests = (Array.isArray(child.interests) ? child.interests : []).filter(childInterest => {
+          const normalized = normalizeInterest(childInterest);
+          return clubInterests.some(tag => tag === normalized || tag.includes(normalized) || normalized.includes(tag));
+        });
+        if (!matchedInterests.length) continue;
+        recommendations.push({
+          ...club.toJSON(),
+          matchedChild: { id: child.id, name: child.name, age },
+          matchedInterests,
+          recommendationReason: `Подходит по возрасту (${age} лет) и интересам: ${matchedInterests.join(', ')}`,
+          matchCount: matchedInterests.length
+        });
+      }
+    }
+    recommendations.sort((a, b) => b.matchCount - a.matchCount || a.title.localeCompare(b.title, 'ru'));
+    res.json({ recommendations, childrenCount: children.length });
+  } catch (e) { next(e); }
+});
+
 router.get('/export/:format', auth, adminOnly, async (req, res, next) => {
   try {
     const { name = '', direction = '', age = '', minPrice = '', maxPrice = '' } = req.query;
@@ -65,6 +123,7 @@ router.get('/export/:format', auth, adminOnly, async (req, res, next) => {
       'Название': c.title, 'Направление': c.Category?.name || '',
       'Возраст от': c.ageFrom, 'Возраст до': c.ageTo,
       'Цена в месяц, ₽': Number(c.price), 'Город': c.city, 'Адрес': c.address,
+      'Широта': c.latitude ?? '', 'Долгота': c.longitude ?? '', 'Интересы': (c.interests || []).join(', '),
       'Преподаватель': c.teacher || '', 'Телефон': c.phone || '', 'Описание': c.description
     }));
     const format = String(req.params.format).toLowerCase();
@@ -120,6 +179,112 @@ router.get('/export/:format', auth, adminOnly, async (req, res, next) => {
   } catch(e){next(e);}
 });
 
+router.get('/import/template', auth, adminOnly, async (_req, res, next) => {
+  try {
+    const XLSX = await import('xlsx');
+    const headers = [[
+      'Название', 'Направление', 'Описание', 'Город', 'Адрес', 'Возраст от', 'Возраст до',
+      'Цена в месяц', 'Интересы', 'Широта', 'Долгота', 'Преподаватель', 'Телефон', 'Уровень', 'Программа'
+    ]];
+    const book = XLSX.utils.book_new();
+    const sheet = XLSX.utils.aoa_to_sheet(headers);
+    sheet['!cols'] = [28, 20, 45, 20, 35, 12, 12, 16, 32, 14, 14, 24, 20, 20, 45].map(wch => ({ wch }));
+    XLSX.utils.book_append_sheet(book, sheet, 'Кружки');
+    const guide = XLSX.utils.aoa_to_sheet([
+      ['Поле', 'Правило'],
+      ['Направление', 'Точное название существующей категории из KidsConnect'],
+      ['Возраст от / до', 'Целые числа от 2 до 18; минимальный возраст не больше максимального'],
+      ['Интересы', 'Не более 15 тегов, до 40 символов каждый; разделитель — запятая или точка с запятой'],
+      ['Широта / Долгота', 'Необязательные значения, но их нужно указывать парой; широта -90..90, долгота -180..180'],
+      ['Обязательные поля', 'Название, направление, описание, город, адрес, возраст от, возраст до, цена в месяц']
+    ]);
+    guide['!cols'] = [{ wch: 22 }, { wch: 88 }];
+    XLSX.utils.book_append_sheet(book, guide, 'Инструкция');
+    const buffer = XLSX.write(book, { type: 'buffer', bookType: 'xlsx' });
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', 'attachment; filename="kidsconnect-import-template.xlsx"');
+    res.send(buffer);
+  } catch (e) { next(e); }
+});
+
+const importUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1 } });
+router.post('/import', auth, adminOnly, importUpload.single('file'), async (req, res, next) => {
+  try {
+    if (!req.file) return res.status(400).json({ message: 'Выберите файл Excel (.xlsx или .xls)' });
+    const extension = path.extname(req.file.originalname).toLowerCase();
+    if (!['.xlsx', '.xls', '.csv'].includes(extension)) return res.status(400).json({ message: 'Поддерживаются файлы XLSX, XLS и CSV' });
+
+    const XLSX = await import('xlsx');
+    let workbook;
+    try { workbook = XLSX.read(req.file.buffer, { type: 'buffer', cellDates: false }); }
+    catch { return res.status(400).json({ message: 'Не удалось прочитать файл. Проверьте, что это корректный XLSX, XLS или CSV.' }); }
+    const sheetName = workbook.SheetNames[0];
+    if (!sheetName) return res.status(400).json({ message: 'В файле не найден лист с данными' });
+    const rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { defval: '', raw: false });
+    if (!rows.length) return res.status(400).json({ message: 'В файле нет строк для импорта' });
+    if (rows.length > 1000) return res.status(400).json({ message: 'За один раз можно импортировать не более 1000 кружков' });
+
+    const categories = await Category.findAll();
+    const categoryByName = new Map(categories.map(item => [normalizeInterest(item.name), item]));
+    const categoryById = new Map(categories.map(item => [String(item.id), item]));
+    const getValue = (row, aliases) => {
+      const entries = Object.entries(row).map(([key, value]) => [String(key).toLocaleLowerCase('ru').replace(/[^\p{L}\p{N}]/gu, ''), value]);
+      const aliasSet = new Set(aliases.map(value => value.toLocaleLowerCase('ru').replace(/[^\p{L}\p{N}]/gu, '')));
+      return entries.find(([key]) => aliasSet.has(key))?.[1] ?? '';
+    };
+    const imported = [];
+    const errors = [];
+    const existingRows = await Club.findAll({ attributes: ['title', 'city', 'address'] });
+    const seenKeys = new Set(existingRows.map(club => [club.title, club.city, club.address].map(normalizeInterest).join('|')));
+
+    for (let index = 0; index < rows.length; index++) {
+      const row = rows[index];
+      const categoryValue = String(getValue(row, ['Направление', 'Категория', 'category', 'categoryId'])).trim();
+      const category = categoryById.get(categoryValue) || categoryByName.get(normalizeInterest(categoryValue));
+      const payload = {
+        title: String(getValue(row, ['Название', 'Название кружка', 'title'])).trim(),
+        description: String(getValue(row, ['Описание', 'description'])).trim(),
+        city: String(getValue(row, ['Город', 'city'])).trim(),
+        address: String(getValue(row, ['Адрес', 'address'])).trim(),
+        ageFrom: getValue(row, ['Возраст от', 'ageFrom']),
+        ageTo: getValue(row, ['Возраст до', 'ageTo']),
+        price: String(getValue(row, ['Цена в месяц', 'Цена в месяц, ₽', 'Цена', 'Стоимость', 'price'])).replace(/[^0-9,.-]/g, '').replace(',', '.'),
+        categoryId: category?.id || '',
+        latitude: String(getValue(row, ['Широта', 'latitude'])).replace(',', '.'),
+        longitude: String(getValue(row, ['Долгота', 'longitude'])).replace(',', '.'),
+        teacher: String(getValue(row, ['Преподаватель', 'teacher'])).trim(),
+        phone: String(getValue(row, ['Телефон', 'Телефон кружка', 'phone'])).trim(),
+        level: String(getValue(row, ['Уровень', 'level'])).trim(),
+        program: String(getValue(row, ['Программа', 'program'])).trim()
+      };
+      const interestValues = getValue(row, ['Интересы', 'Теги интересов', 'interests']);
+      payload.interests = interestValues;
+      const error = !category ? 'Не найдено направление. Укажите точное название из каталога.' : validClub(payload);
+      if (error) {
+        errors.push({ row: index + 2, message: error });
+        continue;
+      }
+      const duplicateKey = [payload.title, payload.city, payload.address].map(normalizeInterest).join('|');
+      if (seenKeys.has(duplicateKey)) {
+        errors.push({ row: index + 2, message: 'Такой кружок с этим названием и адресом уже существует; строка пропущена.' });
+        continue;
+      }
+      seenKeys.add(duplicateKey);
+      imported.push({
+        ...payload,
+        ageFrom: Number(payload.ageFrom), ageTo: Number(payload.ageTo), price: Number(payload.price),
+        latitude: parseCoordinate(payload.latitude), longitude: parseCoordinate(payload.longitude),
+        interests: parseInterests(interestValues), categoryId: category.id, isActive: true,
+        image: null
+      });
+    }
+
+    if (!imported.length) return res.status(400).json({ message: 'Не удалось импортировать ни одной строки', skipped: errors.length, errors: errors.slice(0, 50) });
+    await Club.bulkCreate(imported, { validate: true });
+    res.status(201).json({ imported: imported.length, skipped: errors.length, errors: errors.slice(0, 50) });
+  } catch (e) { next(e); }
+});
+
 router.get('/:id', async (req, res, next) => {
   try {
     const club = await Club.findByPk(req.params.id, {
@@ -140,7 +305,8 @@ router.post('/', auth, adminOnly, upload.single('image'), async (req, res, next)
       title: clean(req.body.title), description: clean(req.body.description), address: clean(req.body.address),
       city: clean(req.body.city), ageFrom: Number(req.body.ageFrom), ageTo: Number(req.body.ageTo),
       price: Number(req.body.price), categoryId: Number(req.body.categoryId), teacher: clean(req.body.teacher),
-      phone: clean(req.body.phone), level: clean(req.body.level), program: clean(req.body.program), image
+      phone: clean(req.body.phone), level: clean(req.body.level), program: clean(req.body.program),
+      latitude: parseCoordinate(req.body.latitude), longitude: parseCoordinate(req.body.longitude), interests: parseInterests(req.body.interests), image
     };
     const club = await Club.create(payload);
     res.status(201).json(club);
@@ -158,7 +324,8 @@ router.put('/:id', auth, adminOnly, upload.single('image'), async (req, res, nex
       title: clean(req.body.title), description: clean(req.body.description), address: clean(req.body.address),
       city: clean(req.body.city), ageFrom: Number(req.body.ageFrom), ageTo: Number(req.body.ageTo),
       price: Number(req.body.price), categoryId: Number(req.body.categoryId), teacher: clean(req.body.teacher),
-      phone: clean(req.body.phone), level: clean(req.body.level), program: clean(req.body.program)
+      phone: clean(req.body.phone), level: clean(req.body.level), program: clean(req.body.program),
+      latitude: parseCoordinate(req.body.latitude), longitude: parseCoordinate(req.body.longitude), interests: parseInterests(req.body.interests)
     };
     if (req.file) {
       if (club.image?.startsWith('/uploads/')) {

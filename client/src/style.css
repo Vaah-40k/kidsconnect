@@ -1295,3 +1295,258 @@ textarea:focus {
 .applications-panel {
   margin-top: 0;
 }
+
+/* Recommendations, Excel import, map and notification center */
+.recommendations-section {
+  margin: 22px 0 25px;
+  padding: 16px;
+  background: #fff;
+  border: 1px solid #eadfe2;
+  border-radius: 5px;
+}
+.recommendations-section .section-toolbar {
+  align-items: flex-start;
+  margin: 0 0 12px;
+}
+.recommendations-section .section-toolbar h2 {
+  margin-bottom: 5px;
+}
+.recommendation-empty {
+  margin: 0;
+  font-size: 11px;
+}
+.recommendation-list {
+  gap: 12px;
+}
+.recommendation-card {
+  padding: 10px;
+  border: 1px solid #f0e7e9;
+  border-radius: 5px;
+}
+.recommendation-caption {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+  font-size: 10px;
+}
+.recommendation-caption strong {
+  color: var(--wine);
+}
+.recommendation-caption span {
+  color: #8c7d82;
+}
+.recommendation-card .club-card {
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+.import-panel {
+  margin-bottom: 12px;
+}
+.import-panel .panel-heading h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 5px;
+}
+.import-panel .panel-heading p {
+  margin: 0;
+  font-size: 10px;
+}
+.import-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 13px;
+}
+.import-file-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 220px;
+  max-width: 100%;
+  padding: 9px 12px;
+  border: 1px dashed #d9c4c9;
+  border-radius: 4px;
+  color: #80505d;
+  cursor: pointer;
+  font-size: 10px;
+}
+.import-file-label span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.button-secondary {
+  background: #f5edef;
+  color: #75414e;
+}
+.import-errors {
+  margin: 8px 0;
+  padding-left: 18px;
+  color: #a44c54;
+  font-size: 10px;
+  line-height: 1.6;
+}
+.map-panel iframe {
+  display: block;
+  width: 100%;
+  height: 280px;
+  border: 0;
+  border-radius: 4px;
+  margin-top: 12px;
+}
+.map-panel .panel-heading a {
+  color: var(--wine);
+  font-size: 10px;
+  font-weight: 600;
+}
+.interest-tags {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.interest-tags span {
+  padding: 4px 7px;
+  border-radius: 20px;
+  background: #f7eef1;
+  color: #80505d;
+  font-size: 9px;
+}
+.notification-wrap {
+  position: relative;
+}
+.notification-toggle {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: #ffffff20;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.notification-toggle:hover {
+  background: #ffffff30;
+}
+.notification-count {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  padding: 0 3px;
+  color: #fff;
+  background: #bf596a;
+  border: 1px solid #6f3342;
+  border-radius: 9px;
+  font-size: 8px;
+  line-height: 1;
+}
+.notification-dropdown {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 10px);
+  right: 0;
+  width: min(360px, calc(100vw - 24px));
+  max-height: 430px;
+  overflow: auto;
+  background: #fff;
+  border: 1px solid #e8dcdf;
+  border-radius: 5px;
+  box-shadow: 0 12px 34px #2c17201f;
+}
+.notification-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 12px;
+  border-bottom: 1px solid #f0e8ea;
+  color: #4b343b;
+  font-size: 11px;
+}
+.notification-heading > div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.notification-heading .text-button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 9px;
+}
+.notification-empty {
+  padding: 20px 12px;
+  color: #8c7d82;
+  text-align: center;
+  font-size: 10px;
+}
+.notification-item {
+  width: 100%;
+  display: flex;
+  gap: 9px;
+  padding: 10px 12px;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid #f3edef;
+  background: #fff;
+  cursor: pointer;
+}
+.notification-item:hover,
+.notification-item.unread {
+  background: #fcf7f8;
+}
+.notification-dot {
+  flex: 0 0 7px;
+  width: 7px;
+  height: 7px;
+  margin-top: 4px;
+  border-radius: 50%;
+  background: transparent;
+}
+.notification-item.unread .notification-dot {
+  background: var(--wine);
+}
+.notification-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.notification-copy strong {
+  color: #513941;
+  font-size: 10px;
+}
+.notification-copy small {
+  color: #74676c;
+  font-size: 9px;
+  line-height: 1.45;
+}
+.notification-copy time {
+  color: #a3979b;
+  font-size: 8px;
+}
+@media (max-width: 600px) {
+  .recommendations-section {
+    padding: 10px;
+  }
+  .import-panel .panel-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .import-controls {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .notification-dropdown {
+    right: -35px;
+  }
+}

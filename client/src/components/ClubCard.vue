@@ -6,10 +6,10 @@ defineProps({ club:Object });
   <article class="club-card">
     <div class="club-photo">
       <img v-if="club.image" :src="club.image" :alt="club.title"/>
-      <div v-else class="photo-placeholder"><Users :size="38"/><span>{{ club.category?.name || 'Занятия для детей' }}</span></div>
+      <div v-else class="photo-placeholder"><Users :size="38"/><span>{{ club.Category?.name || club.category?.name || 'Занятия для детей' }}</span></div>
     </div>
     <div class="club-info">
-      <div class="club-title-row"><span class="category-label">{{ club.category?.name }}</span><span class="status-label">Набор открыт</span></div>
+      <div class="club-title-row"><span class="category-label">{{ club.Category?.name || club.category?.name }}</span><span class="status-label">Набор открыт</span></div>
       <RouterLink :to="`/clubs/${club.id}`" class="club-title">{{ club.title }}</RouterLink>
       <p class="club-description">{{ club.description }}</p>
       <div class="club-meta">

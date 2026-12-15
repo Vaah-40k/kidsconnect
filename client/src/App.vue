@@ -2,6 +2,7 @@
 import { useRouter } from 'vue-router';
 import { authState, clearSession } from './auth';
 import { UsersRound, LogOut, UserRound } from 'lucide-vue-next';
+import NotificationBell from './components/NotificationBell.vue';
 const router = useRouter();
 function logout(){ clearSession(); router.push('/'); }
 </script>
@@ -21,6 +22,7 @@ function logout(){ clearSession(); router.push('/'); }
       <div class="user-actions">
         <template v-if="authState.user">
           <span class="user-name">{{ authState.user.name }}</span>
+          <NotificationBell />
           <button class="icon-btn dark" title="Выйти" @click="logout"><LogOut :size="17"/></button>
         </template>
         <RouterLink v-else to="/login" class="login-link"><UserRound :size="16"/> Войти</RouterLink>
